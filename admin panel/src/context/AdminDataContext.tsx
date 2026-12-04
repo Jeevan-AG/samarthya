@@ -14,6 +14,14 @@ import type {
   CMSTab,
 } from '../types/admin';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { validateSafeJsonArray } from '../utils/sanitize';
+
+function sanitizeAdminUsers(raw: unknown): RegisteredAdmin[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((u): u is RegisteredAdmin & { password?: string } => Boolean(u && typeof u === 'object'))
+    .map(({ password: _omitted, ...safeUser }) => safeUser);
+}
 
 const DEFAULT_SITE_CONFIG: SamarthyaSiteConfig = {
   name: 'SAMARTHYA',
@@ -137,42 +145,9 @@ export const AdminDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return defaultGallery as unknown as SamarthyaGalleryItem[];
   });
 
-  const [applications, setApplications] = useState<SamarthyaApplication[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('samarthya_admin_applications');
-        if (saved) return JSON.parse(saved);
-      } catch {
-        // fallback
-      }
-    }
-    return [];
-  });
+  const [applications, setApplications] = useState<SamarthyaApplication[]>([]);
 
-  const [adminUsers, setAdminUsers] = useState<RegisteredAdmin[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('samarthya_admin_users_list');
-        if (saved) return JSON.parse(saved);
-      } catch {
-        // fallback
-      }
-    }
-    return [
-      {
-        username: 'admin',
-        status: 'approved',
-        role: 'head_admin',
-        registeredAt: new Date(Date.now() - 86400000 * 30).toISOString(),
-      },
-      {
-        username: 'Jeevan',
-        status: 'approved',
-        role: 'head_admin',
-        registeredAt: new Date(Date.now() - 86400000 * 14).toISOString(),
-      },
-    ];
-  });
+  const [adminUsers, setAdminUsers] = useState<RegisteredAdmin[]>([]);
 
   const [siteConfig, setSiteConfig] = useState<SamarthyaSiteConfig>(() => {
     if (typeof window !== 'undefined') {
@@ -195,13 +170,15 @@ export const AdminDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setTimeout(() => setStatusNotification(null), 3500);
   }, []);
 
-  // Save to localStorage & sync with Supabase club_content
+  // Save to localStorage (public content only) & sync with Supabase club_content
   const persist = useCallback(
     async (key: string, data: unknown) => {
-      // 1. LocalStorage
-      if (typeof window !== 'undefined') {
+      const safeData = key === 'admin_users_list' ? sanitizeAdminUsers(data) : data;
+
+      // 1. LocalStorage (skip caching sensitive admin roster or applications)
+      if (typeof window !== 'undefined' && key !== 'admin_users_list') {
         try {
-          localStorage.setItem(`samarthya_admin_${key}`, JSON.stringify(data));
+          localStorage.setItem(`samarthya_admin_${key}`, JSON.stringify(safeData));
         } catch (e) {
           console.warn(`[Local Storage Error] Failed to persist ${key}:`, e);
         }
@@ -220,7 +197,7 @@ export const AdminDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const { error } = await supabase.from('club_content').upsert(
             {
               key: supabaseKey,
-              value: data,
+              value: safeData,
               updated_at: new Date().toISOString(),
             },
             { onConflict: 'key' }
@@ -238,7 +215,7 @@ export const AdminDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             await supabase.from('club_content').upsert(
               {
                 key: mirrorKey,
-                value: data,
+                value: safeData,
                 updated_at: new Date().toISOString(),
               },
               { onConflict: 'key' }
@@ -271,12 +248,7 @@ export const AdminDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           setIsCloudConnected(true);
           data.forEach((row) => {
             if (row.key === 'admin_users_list' && Array.isArray(row.value)) {
-              setAdminUsers(row.value);
-              try {
-                localStorage.setItem('samarthya_admin_users_list', JSON.stringify(row.value));
-              } catch {
-                // ignore
-              }
+              setAdminUsers(sanitizeAdminUsers(row.value));
             }
             if ((row.key === 'samarthya_events' || row.key === 'events') && Array.isArray(row.value) && row.value.length > 0) {
               const isSamarthya = row.value.some((e: any) => e.title?.includes('Circuit Craft') || e.venue?.includes('ECE'));
@@ -315,11 +287,6 @@ export const AdminDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         if (!appsError && Array.isArray(appsData)) {
           setApplications(appsData);
-          try {
-            localStorage.setItem('samarthya_admin_applications', JSON.stringify(appsData));
-          } catch {
-            // ignore
-          }
         }
       } catch (err) {
         console.warn('Supabase cloud sync error:', err);
@@ -524,15 +491,7 @@ export const AdminDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // ---------------- APPLICATIONS ----------------
   const deleteApplication = useCallback(
     async (id: string) => {
-      setApplications((prev) => {
-        const next = prev.filter((item) => item.id !== id);
-        try {
-          localStorage.setItem('samarthya_admin_applications', JSON.stringify(next));
-        } catch {
-          // ignore
-        }
-        return next;
-      });
+      setApplications((prev) => prev.filter((item) => item.id !== id));
 
       if (isSupabaseConfigured) {
         try {
@@ -554,11 +513,6 @@ export const AdminDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           .order('created_at', { ascending: false });
         if (!error && Array.isArray(data)) {
           setApplications(data);
-          try {
-            localStorage.setItem('samarthya_admin_applications', JSON.stringify(data));
-          } catch {
-            // ignore
-          }
         }
       } catch (err) {
         console.warn('Applications fetch warning:', err);
@@ -576,12 +530,7 @@ export const AdminDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           .eq('key', 'admin_users_list')
           .maybeSingle();
         if (Array.isArray(data?.value)) {
-          setAdminUsers(data.value);
-          try {
-            localStorage.setItem('samarthya_admin_users_list', JSON.stringify(data.value));
-          } catch {
-            // ignore
-          }
+          setAdminUsers(sanitizeAdminUsers(data.value));
         }
       } catch (err) {
         console.warn('Admin users fetch warning:', err);
@@ -712,28 +661,34 @@ export const AdminDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // ---------------- JSON IMPORT ----------------
   const importJSON = useCallback(
     async (file: File, type: 'events' | 'team' | 'faculty' | 'gallery') => {
+      const MAX_JSON_BYTES = 2 * 1024 * 1024;
+      if (file.size > MAX_JSON_BYTES) {
+        alert('Import rejected: JSON file exceeds the 2 MB limit.');
+        return;
+      }
+
       const reader = new FileReader();
       reader.onload = async (e) => {
         try {
           const text = e.target?.result as string;
-          const parsed = JSON.parse(text);
+          const parsed: unknown = JSON.parse(text);
 
-          if (!Array.isArray(parsed)) {
-            alert('Invalid JSON file: Root object must be an array of items.');
+          if (!validateSafeJsonArray(parsed)) {
+            alert('Invalid JSON file: Must be an array of safe plain objects.');
             return;
           }
 
           if (type === 'events') {
-            setEvents(parsed);
+            setEvents(parsed as unknown as SamarthyaEvent[]);
             persist('events', parsed);
           } else if (type === 'team') {
-            setTeam(parsed);
+            setTeam(parsed as unknown as SamarthyaTeamMember[]);
             persist('team', parsed);
           } else if (type === 'faculty') {
-            setFaculty(parsed);
+            setFaculty(parsed as unknown as SamarthyaFaculty[]);
             persist('faculty', parsed);
           } else if (type === 'gallery') {
-            setGallery(parsed);
+            setGallery(parsed as unknown as SamarthyaGalleryItem[]);
             persist('gallery', parsed);
           }
 

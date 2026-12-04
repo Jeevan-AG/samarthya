@@ -5,6 +5,7 @@ import RevealOnView from "../components/RevealOnView";
 import TiltCard from "../components/TiltCard";
 import ScrambleText from "../components/ScrambleText";
 import team from "../data/team.json";
+import { safeExternalUrl } from "../utils/sanitize";
 
 // Dynamically load all team portrait images in native WebP with full Astro optimization
 const teamImages = import.meta.glob<{ default: ImageMetadata }>("../assets/pics/team/*.webp", { eager: true });
@@ -82,9 +83,9 @@ const teamImages = import.meta.glob<{ default: ImageMetadata }>("../assets/pics/
                     )}
                   </div>
 
-                  {member.linkedin && (
+                  {safeExternalUrl(member.linkedin) && (
                     <a
-                      href={member.linkedin}
+                      href={safeExternalUrl(member.linkedin)}
                       target="_blank"
                       rel="noopener noreferrer"
                       class="text-mute hover:text-cyan hover:scale-115 transition-all p-1 flex-shrink-0"

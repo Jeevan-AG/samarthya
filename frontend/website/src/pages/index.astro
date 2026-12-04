@@ -13,6 +13,7 @@ import { EventsSection, DEFAULT_SAMARTHYA_EVENTS } from "../components/EventsSec
 import UpcomingEventsSection from "../components/UpcomingEventsSection";
 import faculty from "../data/faculty.json";
 import team from "../data/team.json";
+import { safeExternalUrl } from "../utils/sanitize";
 
 // Import all team and faculty portrait images
 const teamImages = import.meta.glob<{ default: ImageMetadata }>("../assets/pics/team/*.webp", { eager: true });
@@ -196,9 +197,9 @@ const teamRow2 = team.slice(mid);
 
                     <div class="mt-5 pt-3 border-t border-line/30 flex items-center justify-between font-mono text-[10px] text-faint">
                       <span class="uppercase tracking-wider">SAMARTHYA · SJEC</span>
-                      {member.linkedin ? (
+                      {safeExternalUrl(member.linkedin) ? (
                         <a
-                          href={member.linkedin}
+                          href={safeExternalUrl(member.linkedin)}
                           target="_blank"
                           rel="noopener noreferrer"
                           onclick="event.stopPropagation()"
@@ -327,9 +328,9 @@ const teamRow2 = team.slice(mid);
                       <!-- Bottom Tag + LinkedIn Icon -->
                       <div class="mt-5 pt-3 border-t border-line/30 flex items-center justify-between font-mono text-[10px] text-faint">
                         <span class="uppercase tracking-wider">SAMARTHYA · SJEC</span>
-                        {member.linkedin ? (
+                        {safeExternalUrl(member.linkedin) ? (
                           <a
-                            href={member.linkedin}
+                            href={safeExternalUrl(member.linkedin)}
                             target="_blank"
                             rel="noopener noreferrer"
                             onclick="event.stopPropagation()"
@@ -421,9 +422,9 @@ const teamRow2 = team.slice(mid);
                       <!-- Bottom Tag + LinkedIn Icon -->
                       <div class="mt-5 pt-3 border-t border-line/30 flex items-center justify-between font-mono text-[10px] text-faint">
                         <span class="uppercase tracking-wider">SAMARTHYA · SJEC</span>
-                        {member.linkedin ? (
+                        {safeExternalUrl(member.linkedin) ? (
                           <a
-                            href={member.linkedin}
+                            href={safeExternalUrl(member.linkedin)}
                             target="_blank"
                             rel="noopener noreferrer"
                             onclick="event.stopPropagation()"

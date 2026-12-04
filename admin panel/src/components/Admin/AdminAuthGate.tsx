@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Lock,
   Eye,
   EyeOff,
   ArrowRight,
@@ -11,7 +10,6 @@ import {
   UserPlus,
   LogIn,
   CheckCircle2,
-  KeyRound,
   Info,
 } from 'lucide-react';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
@@ -211,30 +209,21 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
               </motion.div>
             )}
 
-            {/* Quick Helper Credentials Note */}
-            {mode === 'signin' && (
-              <div className="flex items-start gap-2 rounded-lg border border-cyan/20 bg-cyan/5 p-2.5 text-[11px] text-[#7d8ea3]">
-                <KeyRound size={14} className="shrink-0 text-cyan mt-0.5" />
-                <div>
-                  <span className="text-paper font-semibold">Default Setup:</span>{' '}
-                  <span className="text-cyan font-bold">admin</span> /{' '}
-                  <span className="text-cyan font-bold">samarthya2026</span>
-                </div>
-              </div>
-            )}
-
             {/* Username / Email Input */}
             <div className="space-y-1.5">
               <label htmlFor="admin_username" className="block text-xs uppercase text-paper/80">
-                {mode === 'register' ? 'Admin Username (e.g. lead_kartik)' : 'Username or Email'}
+                {mode === 'register' ? 'Admin Username (e.g. lead_kartik)' : 'Admin Email or Username'}
               </label>
               <input
                 id="admin_username"
                 type="text"
+                autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder={
-                  mode === 'register' ? 'Choose username (min 3 chars)' : 'Enter admin username'
+                  mode === 'register'
+                    ? 'Choose username (min 3 chars)'
+                    : 'admin@samarthya.sjec.ac.in'
                 }
                 required
                 disabled={isAuthorizing || lockoutTimer > 0}
@@ -253,9 +242,10 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
                 <input
                   id="admin_password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'register' ? 'Min 6 characters' : 'Enter password'}
+                  placeholder={mode === 'register' ? 'Min 8 chars (letters + numbers)' : 'Enter password'}
                   required
                   disabled={isAuthorizing || lockoutTimer > 0}
                   className="w-full rounded-lg border border-line bg-[#03060d] px-4 py-2.5 pr-11 text-xs text-paper placeholder-[#4e6178] transition-all focus:border-cyan focus:outline-none focus:shadow-[0_0_15px_rgba(0,229,224,0.25)] disabled:opacity-50"

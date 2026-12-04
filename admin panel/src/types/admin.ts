@@ -66,7 +66,7 @@ export interface SamarthyaApplication {
 
 export interface RegisteredAdmin {
   username: string;
-  password?: string;
+  email?: string;
   status?: 'pending' | 'approved' | 'rejected';
   registeredAt?: string;
   approvedAt?: string;

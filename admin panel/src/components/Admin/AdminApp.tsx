@@ -3,17 +3,18 @@ import { AdminDataProvider } from '../../context/AdminDataContext';
 import { AdminAuthGate } from './AdminAuthGate';
 import { AdminDashboard } from './AdminDashboard';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
+import { safeExternalUrl } from '../../utils/sanitize';
 
 const AdminAppInner: React.FC = () => {
   const auth = useAdminAuth();
 
   const handleBackToSite = () => {
-    const siteUrl = import.meta.env.VITE_WEBSITE_URL || 'http://localhost:4321';
-    window.location.href = siteUrl;
+    const rawUrl = import.meta.env.VITE_WEBSITE_URL || 'https://www.samarthyasjec.in';
+    window.location.href = safeExternalUrl(rawUrl) || 'https://www.samarthyasjec.in';
   };
 
   const handleLogout = () => {
-    auth.logout();
+    void auth.logout();
   };
 
   if (auth.isLoading) {
@@ -27,7 +28,8 @@ const AdminAppInner: React.FC = () => {
     );
   }
 
-  if (!auth.isAuthenticated) {
+  // Never mount AdminDataProvider (which loads applications and admin data) until authenticated.
+  if (!auth.isAuthenticated || !auth.currentUser) {
     return (
       <AdminAuthGate
         auth={auth}
@@ -40,18 +42,16 @@ const AdminAppInner: React.FC = () => {
   }
 
   return (
-    <AdminDashboard
-      currentUser={auth.currentUser}
-      onBackToSite={handleBackToSite}
-      onLogout={handleLogout}
-    />
+    <AdminDataProvider>
+      <AdminDashboard
+        currentUser={auth.currentUser}
+        onBackToSite={handleBackToSite}
+        onLogout={handleLogout}
+      />
+    </AdminDataProvider>
   );
 };
 
 export default function AdminApp() {
-  return (
-    <AdminDataProvider>
-      <AdminAppInner />
-    </AdminDataProvider>
-  );
+  return <AdminAppInner />;
 }

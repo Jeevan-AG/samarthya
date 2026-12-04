@@ -39,7 +39,6 @@ import type {
   CMSTab,
 } from '../../types/admin';
 import { useAdminData } from '../../context/AdminDataContext';
-import { useAdminAuth } from '../../hooks/useAdminAuth';
 import type { AdminUser } from '../../hooks/useAdminAuth';
 import { soundEffects } from '../../utils/soundEffects';
 import { handleImageError } from '../../utils/imageFallback';
@@ -96,8 +95,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     resetToDefaults,
   } = useAdminData();
 
-  const { currentUser: authUser } = useAdminAuth();
-  const currentUser = propUser || authUser;
+  const currentUser = propUser || null;
+  const isHeadAdmin = currentUser?.role === 'head_admin';
 
   // Search & Filter States
   const [eventSearch, setEventSearch] = useState('');
@@ -351,19 +350,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             icon={<Inbox size={14} />}
             label={`Applications (${applications.length})`}
           />
-          <TabButton
-            active={activeTab === 'approvals'}
-            onClick={() => {
-              soundEffects.playHover();
-              setActiveTab('approvals');
-            }}
-            icon={<UserCheck size={14} />}
-            label={`Admin Approvals ${
-              pendingAdminCount > 0
-                ? `(${pendingAdminCount} Pending)`
-                : `(${adminUsers.length})`
-            }`}
-          />
+          {isHeadAdmin && (
+            <TabButton
+              active={activeTab === 'approvals'}
+              onClick={() => {
+                soundEffects.playHover();
+                setActiveTab('approvals');
+              }}
+              icon={<UserCheck size={14} />}
+              label={`Admin Approvals ${
+                pendingAdminCount > 0
+                  ? `(${pendingAdminCount} Pending)`
+                  : `(${adminUsers.length})`
+              }`}
+            />
+          )}
           <TabButton
             active={activeTab === 'settings'}
             onClick={() => {
@@ -1097,9 +1098,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         )}
 
         {/* =========================================================
-            TAB 6: ADMIN APPROVALS & ROLES
+            TAB 6: ADMIN APPROVALS & ROLES (Head Admin only)
             ========================================================= */}
-        {activeTab === 'approvals' && (
+        {activeTab === 'approvals' && isHeadAdmin && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -1446,27 +1447,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
 
-            {/* ════════════ FACTORY RESET ════════════ */}
-            <div className="rounded-2xl border border-[#ff5f56]/30 bg-[#ff5f56]/5 p-6 space-y-3 text-xs">
-              <div className="flex items-center gap-2 text-[#ff5f56]">
-                <AlertOctagon size={18} />
-                <h3 className="font-display text-lg font-bold">Factory Reset</h3>
+            {/* ════════════ FACTORY RESET (Head Admin only) ════════════ */}
+            {isHeadAdmin && (
+              <div className="rounded-2xl border border-[#ff5f56]/30 bg-[#ff5f56]/5 p-6 space-y-3 text-xs">
+                <div className="flex items-center gap-2 text-[#ff5f56]">
+                  <AlertOctagon size={18} />
+                  <h3 className="font-display text-lg font-bold">Factory Reset</h3>
+                </div>
+                <p className="text-[#7d8ea3]">
+                  Restore all events, team members, faculty, and media back to the original source
+                  files in the code repository.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEffects.playHover();
+                    resetToDefaults();
+                  }}
+                  className="rounded-lg border border-[#ff5f56]/60 bg-[#ff5f56]/10 px-4 py-2 text-xs font-bold text-[#ff5f56] hover:bg-[#ff5f56]/20 transition-colors"
+                >
+                  RESTORE REPOSITORY DEFAULTS
+                </button>
               </div>
-              <p className="text-[#7d8ea3]">
-                Restore all events, team members, faculty, and media back to the original source
-                files in the code repository.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEffects.playHover();
-                  resetToDefaults();
-                }}
-                className="rounded-lg border border-[#ff5f56]/60 bg-[#ff5f56]/10 px-4 py-2 text-xs font-bold text-[#ff5f56] hover:bg-[#ff5f56]/20 transition-colors"
-              >
-                RESTORE REPOSITORY DEFAULTS
-              </button>
-            </div>
+            )}
           </div>
         )}
       </main>
